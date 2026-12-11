@@ -30,6 +30,7 @@ every student endpoint acts only for the signed-in student:
     PUT  /api/admin/users/{email}       {role}     admin override (TAs, odd addresses)
     DELETE /api/admin/users/{email}/role           drop the override
     GET  /api/admin/dataset[?fresh=1]              every session as counts, names included (dataset.py); admins or the token
+    GET  /api/admin/dataset/sessions/{id}/windows  that session's 30 s windows with every typing-habit feature
 
 Research-facing (a teacher or admin account in Google mode; otherwise header
 X-Admin-Token = $STUDENTIDE_ADMIN_TOKEN, disabled when that variable is unset).
@@ -283,7 +284,7 @@ def create_app(db_path: str | Path | None = None, admin_token: str | None = None
         auth.require_admin(request)
         return auth.list_users()
 
-    dataset_cache = dataset.Cache(db)
+    dataset_cache = dataset.Cache(db, reviewer)
 
     @app.get("/api/admin/dataset")
     def admin_dataset(request: Request, fresh: bool = False) -> dict:
@@ -292,6 +293,16 @@ def create_app(db_path: str | Path | None = None, admin_token: str | None = None
         if not auth.token_ok(request):
             auth.require_admin(request)
         return dataset_cache.get(fresh)
+
+    @app.get("/api/admin/dataset/sessions/{session_id}/windows")
+    def admin_dataset_windows(session_id: str, request: Request) -> dict:
+        """Every 30 s window of one session with every typing-habit feature (dataset.py)."""
+        if not auth.token_ok(request):
+            auth.require_admin(request)
+        try:
+            return {"columns": dataset.habit_columns(), "windows": dataset.session_windows(reviewer, session_id)}
+        except KeyError:
+            raise HTTPException(404, "no such session")
 
     @app.put("/api/admin/users/{email}")
     def admin_set_role(email: str, body: RoleIn, request: Request) -> dict:

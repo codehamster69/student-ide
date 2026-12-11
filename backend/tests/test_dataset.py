@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from studentide import dataset, pilot, retention
 from studentide.app import create_app
 from studentide.db import Database
-from studentide.review import load_settings
+from studentide.review import Reviewer, load_settings
 from studentide.seed import seed
 
 
@@ -35,6 +35,25 @@ def test_rows_match_pilot_counts(tmp_path):
     assert sum(rep["events_by_type"].values()) == sum(r["n_events"] for r in rows.values())
 
 
+def test_every_behaviour_column(tmp_path):
+    _, db = _seeded(tmp_path)
+    rv = Reviewer(db)
+    cold = dataset.build(db, rv)
+    assert cold["habits_ready"] == 0 and all(r["h_key_gap_ms"] is None for r in cold["sessions"])
+    rv.warm()
+    rep = dataset.build(db, rv)
+    keys = [c["key"] for c in rep["columns"]]
+    assert rep["habits_ready"] == len(rep["sessions"])
+    for r in rep["sessions"]:
+        assert set(keys) <= set(r)
+        assert r["ev_key"] + r["ev_edit"] <= r["n_events"]
+        assert sum(r[f"key_{k}"] for k in dataset.KEY_CLASSES if k != "modifier") == r["key_presses"]
+        assert sum(r[c] for c, _, _ in dataset.EDIT_ORIGINS) == r["ev_edit"]
+        assert r["runs_ok"] + r["run_errors"] == r["runs"]
+    typed = [r for r in rep["sessions"] if r["active_windows"]]
+    assert typed and all(30 < r["h_key_gap_ms"] < 2000 and r["h_hold_ms"] > 0 for r in typed)
+
+
 def test_purged_sessions_keep_key_counts(tmp_path):
     _, db = _seeded(tmp_path)
     before = {r["id"]: r for r in dataset.build(db)["sessions"]}
@@ -53,3 +72,8 @@ def test_admin_only(tmp_path):
     assert c.get("/api/admin/dataset").status_code == 403
     r = c.get("/api/admin/dataset?fresh=1", headers={"x-admin-token": "tok"})
     assert r.status_code == 200 and len(r.json()["sessions"]) == 3 * 6
+    sid = r.json()["sessions"][-1]["id"]
+    assert c.get(f"/api/admin/dataset/sessions/{sid}/windows").status_code == 403
+    w = c.get(f"/api/admin/dataset/sessions/{sid}/windows", headers={"x-admin-token": "tok"}).json()
+    act = [x for x in w["windows"] if x["active"]]
+    assert act and all(x["h_key_gap_ms"] > 0 for x in act) and len(w["columns"]) == len(dataset.HABITS)

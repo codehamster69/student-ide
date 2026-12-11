@@ -13,6 +13,15 @@ explaining, on the website and visible to admins at any time. Added an admin-onl
 headline numbers, sessions per class day, kind/language/device/OS breakdowns, the dev/test split,
 every session (linked to its timeline), a data dictionary, the ch 7 evaluation numbers and a CSV download.
 
+Same day, Rohan asked for a thorough view with every behaviour type as its own column, not only
+summaries: the table gained an "Every behaviour column" view (88 columns on the demo data: events by
+type, key classes, edit origins, clipboard, focus, runs, and the detector's 21 typing-habit features as
+per-session medians of active windows), and the CSV carries all of them.
+
+Then "everything that's recorded": opening a row shows the session's 30 s windows with every habit
+feature (key timing, rhythm, hold, pauses, deletions, build order…), every raw event with all fields,
+runs with code and output, and code snapshots, so each claim in the presentation can be shown on real data.
+
 ## Why
 
 The thesis tables are a snapshot (1,118 sessions to 23 Nov); data collection continues to May 2027,
@@ -22,7 +31,8 @@ the pseudonymous route for anything taken off the VM. An exported spreadsheet wa
 dropped for the live page at Rohan's request.
 
 Counts only, from grouped SQL: scoring every session with the detector takes about a second a session,
-too slow for a page. Active typing uses the detector's window rule, so its hours agree with the evaluation.
+too slow for a page. Habit medians are read from the review screen's window cache, never computed by
+the page, so the view cannot slow a class; after a restart they fill in as that cache warms. Active typing uses the detector's window rule, so its hours agree with the evaluation.
 
 ## Evidence
 

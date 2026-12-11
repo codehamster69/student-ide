@@ -4,6 +4,7 @@ import { Badge, Button, Card, EmptyState, Input, Page, PageHeader, cn } from "..
 import { href } from "../routes";
 import { AuthError, get } from "./api";
 import { Skeleton } from "./bits";
+import { RawSession } from "./RawSession";
 
 /**
  * #/review/dataset: everything Scribelab has recorded, live from the database, for an
@@ -18,14 +19,18 @@ interface Row {
   started_at: number; ended: boolean; end_reason: string | null;
   context: string; lab: string; question: string; language: string;
   client: string; os: string; browser: string; device: string;
-  length_s: number; n_events: number; key_presses: number; active_windows: number; edits: number;
+  length_s: number; n_events: number; key_presses: number; active_windows: number;
   pastes_outside: number; pastes_inside: number; pastes_blocked: number; runs: number; run_errors: number;
   left_window: number; keys_purged: boolean; schema: number; split: "dev" | "test";
+  /** every behaviour column, keyed as Column.key */
+  [col: string]: unknown;
 }
+interface Column { key: string; label: string; group: string; kind: "int" | "num" | "text" | "time" | "bool" | "dur" | "win"; about: string }
 interface Data {
   generated_at: number; took_s: number; window_s: number; active_keys: number; test_from: number;
   events_by_type: Record<string, number>; runs_stored: number;
   students_registered: number; students_consented: number; sessions: Row[];
+  columns: Column[]; habits_ready: number;
 }
 
 const STUDY = ["lab", "competition", "practice", "sandbox"];
@@ -44,6 +49,7 @@ const n = (x: number) => x.toLocaleString("en-US");
 const dayOf = (u: number) => new Date(u * 1000).toLocaleDateString("en-CA"); // YYYY-MM-DD, local
 const shortDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const when = (u: number) => new Date(u * 1000).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const ms = (v: unknown) => (typeof v === "number" ? `${Math.round(v)} ms` : "—");
 const mins = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)} h` : `${Math.round(s / 60)} min`);
 
 export function Dataset({ admin, onAuthLost }: { admin: boolean; onAuthLost: () => void }) {
@@ -55,6 +61,8 @@ export function Dataset({ admin, onAuthLost }: { admin: boolean; onAuthLost: () 
   const [split, setSplit] = useState("");
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(PAGE);
+  const [full, setFull] = useState(false);
+  const [open, setOpen] = useState<Row | null>(null);
 
   const load = (fresh = false) => {
     setBusy(true);
@@ -66,7 +74,7 @@ export function Dataset({ admin, onAuthLost }: { admin: boolean; onAuthLost: () 
   };
   useEffect(() => {
     load();
-    const t = setInterval(() => document.visibilityState === "visible" && load(), 10 * 60_000);
+    const t = setInterval(() => document.visibilityState === "visible" && load(), 60_000);
     return () => clearInterval(t);
   }, []);
 
@@ -96,11 +104,11 @@ export function Dataset({ admin, onAuthLost }: { admin: boolean; onAuthLost: () 
         description="Everything Scribelab has recorded in real IIIT Surat classes, read live from the database. Each row below is one session: one student working on one question in one sitting. Admins only, because it names students."
         meta={data && <>
           <Badge tone="success">Live</Badge>
-          <span className="text-xs text-muted tabular-nums">Updated {when(data.generated_at)} · refreshes every 10 min</span>
+          <span className="text-xs text-muted tabular-nums">Updated {when(data.generated_at)} · checks every minute</span>
         </>}
         actions={<>
           <Button onClick={() => load(true)} disabled={busy}><RefreshCw className={cn("h-4 w-4", busy && "animate-spin")} /> Refresh</Button>
-          <Button variant="primary" disabled={!rows.length} onClick={() => downloadCsv(rows)}><Download className="h-4 w-4" /> Download CSV</Button>
+          <Button variant="primary" disabled={!rows.length} onClick={() => downloadCsv(rows, data?.columns ?? [])}><Download className="h-4 w-4" /> Download CSV</Button>
         </>}
       />
       {error && <p className="mb-4 rounded-lg border border-danger px-3 py-2 text-sm text-danger">Could not load the dataset: {error}</p>}
@@ -161,8 +169,22 @@ export function Dataset({ admin, onAuthLost }: { admin: boolean; onAuthLost: () 
         </Section>
 
         <Section title={`Every session (${n(rows.length)})`} id="sessions"
-          note="Newest first. Open a row to see that session's timeline and code replay. Key presses marked * come from the kept 30-second summaries (raw keys deleted after 28 days), which leave out deletions.">
-          <SessionTable rows={rows} shown={shown} />
+          note={full
+            ? `Every behaviour Scribelab records, one column each (${data.columns.length} columns, grouped; scroll sideways). Open a row for its raw events. Habit columns are medians over the session's active 30-second windows. Blank key classes: raw keys already deleted after 28 days.`
+            : "Newest first. Open a row to see everything that session recorded: every event with all its fields, every run with its code and output, and every code snapshot. Key presses marked * come from the kept 30-second summaries (raw keys deleted after 28 days), which leave out deletions."}>
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <div className="flex rounded-lg border border-border p-0.5 text-sm" role="tablist" aria-label="Columns">
+              {([[false, "Summary"], [true, `Every behaviour column (${data.columns.length})`]] as const).map(([v, label]) => (
+                <button key={label} role="tab" aria-selected={full === v} onClick={() => setFull(v)}
+                  className={cn("rounded-md border px-3 py-1.5", full === v ? "border-accent text-accent" : "border-transparent text-muted hover:text-text")}>{label}</button>
+              ))}
+            </div>
+            {full && data.habits_ready < data.sessions.length && (
+              <span className="text-xs text-muted">Typing-habit columns ready for {n(data.habits_ready)} of {n(data.sessions.length)} sessions; the rest fill in as the server finishes its start-up work (this page checks again every minute).</span>
+            )}
+          </div>
+          {full ? <FullTable rows={rows} cols={data.columns} shown={shown} windowS={data.window_s} onOpen={setOpen} /> : <SessionTable rows={rows} shown={shown} onOpen={setOpen} />}
+          {open && <RawSession row={open} onClose={() => setOpen(null)} />}
           {rows.length > shown && (
             <div className="mt-3 flex justify-center">
               <Button onClick={() => setShown((s) => s + PAGE * 5)}>Show {n(Math.min(PAGE * 5, rows.length - shown))} more</Button>
@@ -219,14 +241,11 @@ function summarise(rows: Row[], windowS: number) {
   };
 }
 
-const CSV_COLS: (keyof Row)[] = ["id", "student_id", "name", "started_at", "context", "lab", "question", "language", "device", "os", "browser",
-  "client", "length_s", "n_events", "key_presses", "active_windows", "edits", "pastes_outside", "pastes_inside", "pastes_blocked",
-  "runs", "run_errors", "left_window", "keys_purged", "ended", "end_reason", "split", "consented", "schema"];
-
-function downloadCsv(rows: Row[]) {
+function downloadCsv(rows: Row[], cols: Column[]) {
   const cell = (v: unknown) => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const lines = [["started_local", ...CSV_COLS].join(","),
-    ...rows.map((r) => [when(r.started_at), ...CSV_COLS.map((c) => r[c])].map(cell).join(","))];
+  const keys = ["id", ...cols.map((c) => c.key)];
+  const lines = [["started_local", ...keys.map((k) => { const c = cols.find((x) => x.key === k); return c ? `${c.group}: ${c.label}` : k; })].map(cell).join(","),
+    ...rows.map((r) => [when(r.started_at), ...keys.map((k) => r[k])].map(cell).join(","))];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
   a.download = `scribelab-dataset-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -340,7 +359,7 @@ function Breakdown({ title, rows, label, note }: { title: string; rows: Count[];
   );
 }
 
-function SessionTable({ rows, shown }: { rows: Row[]; shown: number }) {
+function SessionTable({ rows, shown, onOpen }: { rows: Row[]; shown: number; onOpen: (r: Row) => void }) {
   const list = useMemo(() => [...rows].sort((a, b) => b.started_at - a.started_at).slice(0, shown), [rows, shown]);
   const th = "px-3 py-2 text-left font-medium text-muted whitespace-nowrap";
   const td = "px-3 py-2 whitespace-nowrap";
@@ -352,14 +371,17 @@ function SessionTable({ rows, shown }: { rows: Row[]; shown: number }) {
             <th className={th}>When</th><th className={th}>Student</th><th className={th}>Lab · question</th><th className={th}>Kind</th>
             <th className={th}>Language</th><th className={th}>Device</th><th className={cn(th, "text-right")}>Length</th>
             <th className={cn(th, "text-right")}>Key presses</th><th className={cn(th, "text-right")}>Active typing</th>
+            <th className={cn(th, "text-right")} title="median time between two keys while typing">Key gap</th>
+            <th className={cn(th, "text-right")} title="median time a key is held down">Hold</th>
+            <th className={cn(th, "text-right")} title="pauses of 2 s or more per 100 keys">Pauses /100</th>
             <th className={cn(th, "text-right")}>Pastes</th><th className={cn(th, "text-right")}>Runs</th>
             <th className={cn(th, "text-right")}>Left window</th><th className={th}>Split</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           {list.map((r) => (
-            <tr key={r.id} className="cursor-pointer hover:bg-surface-2/50" onClick={() => { location.hash = href.session(r.id); }}>
-              <td className={cn(td, "tabular-nums")}><a href={href.session(r.id)} className="hover:underline">{when(r.started_at)}</a></td>
+            <tr key={r.id} className="cursor-pointer hover:bg-surface-2/50" onClick={() => onOpen(r)}>
+              <td className={cn(td, "tabular-nums")}>{when(r.started_at)}</td>
               <td className={td}><span className="font-mono text-xs">{r.student_id}</span>{r.name && <span className="ml-2 text-muted">{r.name}</span>}</td>
               <td className={cn(td, "max-w-[280px] truncate")} title={`${r.lab} · ${r.question}`}>{r.lab || "—"}{r.question && <span className="text-muted"> · {r.question}</span>}</td>
               <td className={td}>{(CONTEXT_LABEL[r.context] ?? r.context).replace(/ \(.*\)/, "")}</td>
@@ -368,12 +390,67 @@ function SessionTable({ rows, shown }: { rows: Row[]; shown: number }) {
               <td className={cn(td, "text-right tabular-nums")}>{mins(r.length_s)}</td>
               <td className={cn(td, "text-right tabular-nums")}>{n(r.key_presses)}{r.keys_purged && <span className="text-muted" title="from the kept 30-second summaries">*</span>}</td>
               <td className={cn(td, "text-right tabular-nums")}>{mins(r.active_windows * 30)}</td>
+              <td className={cn(td, "text-right tabular-nums")}>{ms(r.h_key_gap_ms)}</td>
+              <td className={cn(td, "text-right tabular-nums")}>{ms(r.h_hold_ms)}</td>
+              <td className={cn(td, "text-right tabular-nums")}>{typeof r.h_pauses_per_100 === "number" ? r.h_pauses_per_100.toFixed(1) : "—"}</td>
               <td className={cn(td, "text-right tabular-nums")} title={`${r.pastes_outside} from outside, ${r.pastes_inside} inside Scribelab, ${r.pastes_blocked} blocked`}>
                 {r.pastes_outside + r.pastes_inside}{r.pastes_blocked > 0 && <span className="text-warn"> +{r.pastes_blocked} blocked</span>}
               </td>
               <td className={cn(td, "text-right tabular-nums")}>{r.runs}{r.run_errors > 0 && <span className="text-muted"> ({r.run_errors} err)</span>}</td>
               <td className={cn(td, "text-right tabular-nums")}>{r.left_window}</td>
               <td className={cn(td, "text-muted")}>{r.split}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function fmt(v: unknown, c: Column, windowS: number): string {
+  if (v === null || v === undefined || v === "") return "—";
+  switch (c.kind) {
+    case "time": return when(v as number);
+    case "bool": return v ? "yes" : "no";
+    case "dur": return mins(v as number);
+    case "win": return mins((v as number) * windowS);
+    case "num": { const x = v as number; return Math.abs(x) >= 100 ? Math.round(x).toLocaleString("en-US") : x.toFixed(Math.abs(x) >= 10 ? 1 : 2); }
+    case "int": return n(v as number);
+    default: return String(v);
+  }
+}
+
+function FullTable({ rows, cols, shown, windowS, onOpen }: { rows: Row[]; cols: Column[]; shown: number; windowS: number; onOpen: (r: Row) => void }) {
+  const list = useMemo(() => [...rows].sort((a, b) => b.started_at - a.started_at).slice(0, shown), [rows, shown]);
+  const groups: { name: string; span: number }[] = [];
+  for (const c of cols) {
+    const g = groups.at(-1);
+    if (g && g.name === c.group) g.span += 1; else groups.push({ name: c.group, span: 1 });
+  }
+  const firstOf = new Set(cols.filter((c, i) => i > 0 && cols[i - 1].group !== c.group).map((c) => c.key));
+  const right = (c: Column) => !["text", "time", "bool"].includes(c.kind);
+  return (
+    <div className="max-h-[75vh] overflow-auto rounded-xl border border-border">
+      <table className="text-xs">
+        <thead className="sticky top-0 z-10 bg-bg">
+          <tr className="border-b border-border">
+            {groups.map((g) => <th key={g.name} colSpan={g.span} className="border-l border-border px-2 py-1.5 text-left font-semibold first:border-l-0">{g.name}</th>)}
+          </tr>
+          <tr className="border-b border-border">
+            {cols.map((c) => (
+              <th key={c.key} title={c.about || undefined}
+                className={cn("px-2 py-1.5 font-medium text-muted whitespace-nowrap", right(c) ? "text-right" : "text-left", firstOf.has(c.key) && "border-l border-border")}>{c.label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {list.map((r) => (
+            <tr key={r.id} className="cursor-pointer hover:bg-surface-2/50" onClick={() => onOpen(r)}>
+              {cols.map((c) => (
+                <td key={c.key} className={cn("px-2 py-1.5 whitespace-nowrap", right(c) && "text-right tabular-nums",
+                  c.key === "student_id" && "font-mono", firstOf.has(c.key) && "border-l border-border",
+                  (c.key === "lab" || c.key === "question") && "max-w-[200px] truncate")}>{fmt(r[c.key], c, windowS)}</td>
+              ))}
             </tr>
           ))}
         </tbody>
