@@ -15,6 +15,10 @@ Roles come from the address, so nothing has to be set up by hand:
 - Any other college address is a **teacher**.
 - Admins are always admins.
 
+## Dataset
+
+**Dataset** (sidebar, Research, admins only; `#/review/dataset`) shows everything recorded in real classes, live: how many students, sessions, class days and typing hours, sessions per day, the kinds of session, languages, devices and operating systems, the development/test split used for the thesis, every session (open one for its timeline), a data dictionary and the evaluation numbers. The filters change every number on the page. **Download CSV** saves the rows you are looking at. It is meant for showing the data to a review panel or supervisor; it names students, so keep it on an admin screen.
+
 ## People
 
 **People** lists accounts with a search box. Change a role from the dropdown, for example to make a TA's student address a teacher, or to make a staff address a student. An override sticks at every sign-in until you press **Reset**. Demoting a teacher signs them out at once. A role fixed by the server's admin list shows dimmed and cannot be changed here.

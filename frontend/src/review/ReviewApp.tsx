@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Activity, BookOpen, Boxes, ListChecks, Eye, LogOut, CircleHelp, LifeBuoy, MessagesSquare, Radio, Sparkles, Trophy, UsersRound } from "lucide-react";
+import { Activity, BookOpen, Boxes, Database, ListChecks, Eye, LogOut, CircleHelp, LifeBuoy, MessagesSquare, Radio, Sparkles, Trophy, UsersRound } from "lucide-react";
 import { authConfig, currentUser, signOut as endGoogleSession, type AuthConfig, type Me } from "../auth";
 import { AppShell, Button, CommandPalette, Logo, SearchButton, TopBarButton, page, useCommandPalette, type Command, type NavSection } from "../ui";
 import type { LabRow } from "../teach/api";
@@ -25,6 +25,7 @@ import { get, token } from "./api";
 import { Gate } from "./Gate";
 import { LabSessions } from "./LabSessions";
 import { Overview } from "./Overview";
+import { Dataset } from "./Dataset";
 import { SessionView } from "./SessionView";
 import { areaOf, canonicalize, href, parseRoute, routeHash, trail, type Route } from "../routes";
 
@@ -37,8 +38,11 @@ const SECTIONS = (admin: boolean, r: Route): NavSection[] => [
   ] },
   { title: "In class", items: [
     { href: href.live, label: "Live", icon: Radio, active: areaOf(r) === "live" },
-    { href: href.review, label: "Review", icon: Activity, active: areaOf(r) === "review" },
+    { href: href.review, label: "Review", icon: Activity, active: areaOf(r) === "review" && r.name !== "review-dataset" },
   ] },
+  ...(admin ? [{ title: "Research", items: [
+    { href: href.dataset, label: "Dataset", icon: Database, active: r.name === "review-dataset" },
+  ] }] : []),
   { title: "Workspace", items: [
     // Roll Call, class groups, keys (and for admins every teacher's register)
     { href: href.setup, label: "Getting started", icon: Sparkles, active: r.name === "setup" },
@@ -56,6 +60,7 @@ const PAGES: Command[] = [
   { id: "p-live", label: "Live class view", group: "Pages", href: href.live, icon: Radio },
   { id: "p-rev", label: "Review: lab sessions", group: "Pages", href: href.review, icon: Activity, keywords: "timeline flags" },
   { id: "p-all", label: "Review: every session", group: "Pages", href: href.reviewAll, icon: Activity },
+  { id: "p-data", label: "Dataset (admins)", group: "Pages", href: href.dataset, icon: Database, keywords: "pilot data panel thesis export csv" },
   { id: "p-setup", label: "Getting started", group: "Pages", href: href.setup, icon: Sparkles, keywords: "roll call attendance class groups setup" },
   { id: "p-stu", label: "View as student", group: "Pages", href: href.student, icon: Eye, keywords: "preview" },
   { id: "p-guide", label: "Guide", group: "Pages", href: href.guide(), icon: LifeBuoy, keywords: "help docs how" },
@@ -76,6 +81,7 @@ function helpFor(r: Route): string {
     case "people": return "admin";
     case "live": case "live-lab": case "live-session": return "live-view";
     case "overview": case "review-lab": case "review-all": case "session": return "review-timeline";
+    case "review-dataset": return "admin";
     case "sbx-subjects": case "sbx-subject": case "sbx-lab": case "sbx-library": case "sbx-preview": return "sandbox-labs";
     case "guide": return "";
   }
@@ -134,6 +140,8 @@ export function ReviewApp() {
 
   const pageEl = !cfg ? null : !authed ? null : r.name === "people" && me?.role === "admin" ? (
     <Users me={me.email} onAuthLost={signOut} />
+  ) : r.name === "review-dataset" ? (
+    <Dataset admin={me?.role === "admin" || cfg.mode !== "google"} onAuthLost={signOut} />
   ) : r.name === "sbx-subjects" ? (
     <SandboxHome onAuthLost={signOut} />
   ) : r.name === "sbx-subject" ? (
@@ -201,7 +209,7 @@ export function ReviewApp() {
       <AppShell
         home={href.labs}
         subtitle="Teacher area"
-        nav={SECTIONS(me?.role === "admin", r)}
+        nav={SECTIONS(me?.role === "admin" || cfg?.mode !== "google", r)}
         trail={r.name === "guide" && r.audience && r.slug ? [...trail(r), { label: findPage(r.audience, r.slug)?.title ?? "Page" }] : trail(r)}
         actions={<>
           <SearchButton onClick={() => palette.setOpen(true)} />

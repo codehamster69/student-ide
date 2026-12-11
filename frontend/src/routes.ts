@@ -15,6 +15,7 @@
  *   #/live/sessions/<id>             one student's editor
  *   #/review                         lab sessions         #/review/labs/<id>[/<day>]     one lab session
  *   #/review/sessions                every session        #/review/sessions/<id>         one session's timeline
+ *   #/review/dataset                 the whole recorded dataset (admins; review/Dataset.tsx)
  *   #/student                        View as student (the student app, under a staff account)
  *   #/sandbox                        Sandbox Labs: my subjects    #/sandbox/subjects/<id>     one subject
  *   #/sandbox/labs/<id>              one sandbox lab              #/sandbox/library           shared labs
@@ -32,6 +33,7 @@ export type Route =
   | { name: "subjects" } | { name: "subject"; slug: string } | { name: "setup" } | { name: "people" }
   | { name: "live" } | { name: "live-lab"; id: string } | { name: "live-session"; id: string }
   | { name: "overview" } | { name: "review-lab"; id: string; day?: string } | { name: "review-all" } | { name: "session"; id: string }
+  | { name: "review-dataset" }
   | { name: "sbx-subjects" } | { name: "sbx-subject"; id: string } | { name: "sbx-lab"; id: string } | { name: "sbx-library" }
   | { name: "sbx-preview"; id: string }
   | { name: "guide"; audience?: "student" | "teacher"; slug?: string };
@@ -57,6 +59,7 @@ const TABLE: [RegExp, (m: RegExpMatchArray) => Route][] = [
   [re(`review/labs/${ID}(?:/${DAY})?`), (m) => ({ name: "review-lab", id: m[1], day: m[2] })],
   [re(`review/sessions/${ID}`), (m) => ({ name: "session", id: m[1] })],
   [re("review/sessions"), () => ({ name: "review-all" })],
+  [re("review/dataset"), () => ({ name: "review-dataset" })],
   [re(`sandbox/subjects/${ID}`), (m) => ({ name: "sbx-subject", id: m[1] })],
   [re(`sandbox/labs/${ID}`), (m) => ({ name: "sbx-lab", id: m[1] })],
   [re(`sandbox/previews/${ID}`), (m) => ({ name: "sbx-preview", id: m[1] })],
@@ -105,6 +108,7 @@ export function routeHash(r: Route): string {
     case "overview": return href.review;
     case "review-lab": return href.reviewLab(r.id, r.day);
     case "review-all": return href.reviewAll;
+    case "review-dataset": return href.dataset;
     case "session": return href.session(r.id);
     case "sbx-subjects": return href.sandbox;
     case "sbx-subject": return href.sbxSubject(r.id);
@@ -151,6 +155,7 @@ export const href = {
   review: "#/review",
   reviewLab: (id: string, day?: string) => (day ? `#/review/labs/${id}/${day}` : `#/review/labs/${id}`),
   reviewAll: "#/review/sessions",
+  dataset: "#/review/dataset",
   session: (id: string | null) => `#/review/sessions/${id}`,
   student: "#/student",
   sandbox: "#/sandbox",
@@ -182,6 +187,7 @@ export function trail(r: Route): { label: string; href?: string }[] {
     case "overview": return [{ label: "Review" }];
     case "review-lab": return [{ label: "Review", href: href.review }, { label: "Lab session" }];
     case "review-all": return [{ label: "Review", href: href.review }, { label: "All sessions" }];
+    case "review-dataset": return [{ label: "Dataset" }];
     case "session": return [{ label: "Review", href: href.review }, { label: "All sessions", href: href.reviewAll }, { label: "Timeline" }];
     case "sbx-subjects": return [{ label: "Sandbox Labs" }];
     case "sbx-subject": return [{ label: "Sandbox Labs", href: href.sandbox }, { label: "Subject" }];

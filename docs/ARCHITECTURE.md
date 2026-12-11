@@ -32,6 +32,7 @@ Feature-level detail lives in the other files in `docs/`; this page is the map.
 | `replay.py`, `export.py` | Rebuild documents from edit events; load sessions for analysis. |
 | `detector/` | Phase 2: habit features per 30 s window, per-student baseline, two-channel (identity/process) CUSUM, synthetic typists, synthetic evaluation. |
 | `harness/` | Phase 4: corpus (synthetic, or classroom data with takeovers spliced from real sessions, `splice.py`), strict dev/test split by student (and by week for classroom data), thesis detector vs baselines (scaled Manhattan, TypeNet-style LSTM, Nosi-style), LaTeX/CSV/PDF outputs. |
+| `dataset.py` | Admins' live Dataset page (`#/review/dataset`): one row of counts per session, names included, never leaves the server; docs/dataset.md. |
 | `pilot.py` | Aggregates-only, pseudonymous report of live recordings (data quality, devices, copying signs, detector flag rates); docs/pilot-data.md. |
 
 ### Frontend (`frontend/src/`)
