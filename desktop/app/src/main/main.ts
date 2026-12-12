@@ -26,6 +26,11 @@ export interface Shell {
   windowShown(): boolean;
   /** saves the page the window is on, to reopen it after an update restart */
   rememberPage(): void;
+  /** the main window (Exam mode locks it) */
+  window(): BrowserWindow | null;
+  /** Exam mode on/off: menu cut to Edit, no links or windows outside, guide window closed */
+  setExam(on: boolean): void;
+  examActive(): boolean;
 }
 
 const portable = setupPaths();
@@ -40,10 +45,12 @@ let win: BrowserWindow | null = null;
 let config: Config;
 let registry: Registry;
 let updater: Updater;
+let examOn = false;
 
 const server = () => config.server();
 const sameOrigin = (url: string) => { try { return new URL(url).origin === server(); } catch { return false; } };
-const openOutside = (url: string) => { if (/^https?:\/\//.test(url)) shell.openExternal(url).catch(() => undefined); };
+// during an exam nothing opens outside the locked window
+const openOutside = (url: string) => { if (!examOn && /^https?:\/\//.test(url)) shell.openExternal(url).catch(() => undefined); };
 
 const prefs = () => ({
   preload: join(__dirname, "..", "preload", "preload.js"),
@@ -67,7 +74,7 @@ function harden(wc: WebContents) {
   wc.on("will-redirect", guard);
   wc.on("will-attach-webview", (e) => e.preventDefault());
   wc.setWindowOpenHandler(({ url }) => {
-    if (sameOrigin(url)) return { action: "allow", overrideBrowserWindowOptions: { webPreferences: prefs(), autoHideMenuBar: true } };
+    if (sameOrigin(url) && !examOn) return { action: "allow", overrideBrowserWindowOptions: { webPreferences: prefs(), autoHideMenuBar: true } };
     openOutside(url);
     return { action: "deny" };
   });
@@ -157,6 +164,14 @@ function openGuide(page = "") {
 
 function menu() {
   const mac = process.platform === "darwin";
+  if (examOn) {
+    // Exam mode: Edit only (copy and paste inside the editor still need its shortcuts on macOS)
+    Menu.setApplicationMenu(Menu.buildFromTemplate([
+      ...(mac ? [{ label: "Scribelab", submenu: [{ role: "about" as const }] }] : []),
+      { role: "editMenu" },
+    ]));
+    return;
+  }
   const template: MenuItemConstructorOptions[] = [
     ...(mac ? [{ role: "appMenu" as const }] : []),
     { role: "editMenu" },
@@ -183,6 +198,13 @@ const shellApi: Shell = {
   focus: () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } },
   windowShown: () => Boolean(win && win.isVisible() && !win.isMinimized() && win.isFocused()),
   rememberPage,
+  window: () => win,
+  setExam: (on: boolean) => {
+    examOn = on;
+    if (on) guideWin?.close();
+    menu();
+  },
+  examActive: () => examOn,
 };
 
 app.on("second-instance", () => shellApi.focus());

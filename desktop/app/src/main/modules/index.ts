@@ -8,6 +8,7 @@ import { engineModule } from "./engine";
 import { sandboxModule } from "./sandbox";
 import { updatesModule, type Updater } from "./updates";
 import { journalModule } from "./journal";
+import { examModule } from "./exam";
 
 export const modules = (s: Shell, updater: Updater): DesktopModule[] => [
   appModule(s),
@@ -16,4 +17,5 @@ export const modules = (s: Shell, updater: Updater): DesktopModule[] => [
   sandboxModule(), // sandbox thread (sandbox.* and terminal.*)
   updatesModule(s, updater), // auto-update (updates.*)
   journalModule(), // monitoring thread (event journal, signed batches)
+  examModule(s), // Exam mode (lock, checks, signed heartbeat)
 ];

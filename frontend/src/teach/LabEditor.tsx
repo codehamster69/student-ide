@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { ExamSettingsCard } from "./ExamSettings";
 import { useQuestionText, type LivePrompt } from "../questionText";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import {
@@ -217,6 +218,7 @@ export function LabEditor({ id, view, onAuthLost }: { id: string; view?: "attend
               onChanged={() => void get<LabDetail>(`/api/teach/labs/${id}`).then(setLab, fail)} />
           )}
           <Settings lab={lab} onSave={(f) => write("PATCH", `/api/teach/labs/${lab.id}`, f)} />
+          <ExamSettingsCard labId={lab.id} onAuthLost={onAuthLost} />
           <Assign lab={lab} onSave={(student_ids, everyone) => write("PUT", `/api/teach/labs/${lab.id}/roster`, { student_ids, everyone })} onAuthLost={onAuthLost} />
           <ClassGroupsCard lab={lab} onAuthLost={onAuthLost} onRosterChanged={() => void get<LabDetail>(`/api/teach/labs/${id}`).then(setLab, fail)} />
           <Teachers lab={lab} onSave={(body) => write("PUT", `/api/teach/labs/${lab.id}/teachers`, body)} />

@@ -23,6 +23,7 @@ Feature-level detail lives in the other files in `docs/`; this page is the map.
 | `previews.py`, `preview_service.py` | Capped cloud instances for teachers' "Try as a student" (seats, idle stop, Run/Check/verify, terminal WebSocket); the service is the only holder of the Docker socket. |
 | `registry_proxy.py`, `sandbox_build.py` | Registries-only forward proxy for previews (Compose `preview-proxy`); the image build script run by `.github/workflows/sandbox-env-images.yml` (buildx → GHCR → digest callback). |
 | `attendance.py` | Roll Call integration: per-teacher keys, class groups, effective-participation rule, sends marks when a sitting/lab closes. |
+| `exams.py` | Exam mode: per-lab exam settings, desktop-only session gate, readiness rules and blocked-app signatures, signed heartbeats and incidents, exam board (docs/exam-mode.md). |
 | `desktop.py` | Desktop app support: minimum app version, browser sign-in handoff (one-time code + PKCE). |
 | `runner.py`, `runner_service.py` | Compile/run student code (Python, C, C++, Java, JS) with limits; the service form runs in its own container. |
 | `providers/` | Question sources (bundled CodeContests/Codeforces/LeetCode/original sets, live MBPP/Exercism, link-only platforms); `polyglot.py` adapts function-style questions to every language. |
@@ -47,6 +48,7 @@ Feature-level detail lives in the other files in `docs/`; this page is the map.
 - `desktop/app/`: Electron shell that loads the server's web app in a locked-down window and exposes
   `window.studentDesktop` (contract in `src/shared/`, one module per namespace in `src/main/modules/`).
   `desktop/installer/` (engine setup) and `desktop/sandbox/` (local lab instances, terminals) plug into it.
+  `modules/exam.ts` + `exam/probe.ts` are Exam mode (kiosk lock, OS checks, heartbeat; docs/exam-mode.md).
   See `docs/desktop.md`.
 - `desktop/sandbox/` (`@studentide/sandbox`): one Linux instance per (student, subject) through the docker/podman
   CLI; terminal, runs, workspace sync, setup check, schema v2 events. See `docs/sandbox-runtime.md`.

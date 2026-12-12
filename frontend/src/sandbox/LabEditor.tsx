@@ -2,6 +2,7 @@
 // (reference solution against the tests in a preview instance), Publish, and
 // sharing to the library; once published, Submissions (grades, Submissions.tsx) and Class: the readiness
 // board and live grid (ClassBoard.tsx).
+import { ExamSettingsCard } from "../teach/ExamSettings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { ArrowDown, ArrowUp, Check, CircleAlert, Copy, Download, FilePlus2, FlaskConical, History, Info, Play, Plus, Rocket, Share2, Trash2, Undo2, X } from "lucide-react";
@@ -94,7 +95,10 @@ export function SandboxLabEditor({ id, onAuthLost }: { id: string; onAuthLost: (
             {current === "Basics" && <Basics lab={lab} readOnly={readOnly} saving={saving} save={save} />}
             {current === "Assignments" && <Assignments lab={lab} readOnly={readOnly} save={save} onAuthLost={onAuthLost} />}
             {current === "Check" && <CheckStep lab={lab} />}
-            {current === "Publish" && <Publish lab={lab} readOnly={readOnly} saving={saving} save={save} />}
+            {current === "Publish" && <>
+              <Publish lab={lab} readOnly={readOnly} saving={saving} save={save} />
+              {!readOnly && <ExamSettingsCard labId={lab.id} onAuthLost={onAuthLost} className="mt-4" />}
+            </>}
             {current === "History" && <HistoryStep lab={lab} readOnly={readOnly} save={save} />}
             {current === "Submissions" && <Submissions lab={lab} />}
             {current === "Class" && <ClassBoard labId={lab.id} />}

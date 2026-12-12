@@ -22,6 +22,7 @@ export const appModule = (s: Shell): DesktopModule => ({
     }));
     ctx.handle("app.openExternal", async (url: unknown) => {
       if (typeof url !== "string" || !/^https?:\/\//.test(url)) fail({ code: "bad_url", title: "Only web links can be opened." });
+      if (s.examActive()) fail({ code: "exam_active", title: "Links can't open outside the app during an exam." });
       await shell.openExternal(url as string);
     });
     ctx.handle("app.setServer", async (origin: unknown) => {

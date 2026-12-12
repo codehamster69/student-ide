@@ -248,9 +248,11 @@ class Reviewer:
     # -- data
 
     def _sessions(self) -> list[dict]:
-        """Every session, tagged with its context: 'competition' for a session
-        recorded in a class competition (timed, under pressure: a different
-        behaviour with its own baseline), else 'lab'."""
+        """Every session, tagged with its context: 'exam' for a session recorded
+        inside an exam attempt (locked desktop app, exams.py), 'competition' for a
+        session recorded in a class competition (timed, under pressure: a different
+        behaviour with its own baseline), else 'lab'. Exams are measured like
+        competitions: only against the student's *other* exams."""
         now = time.monotonic()
         with self._lock:
             hit = self._sess
@@ -264,7 +266,7 @@ class Reviewer:
     def _load_sessions(self) -> list[dict]:
         with self.db.connect() as conn:
             comp = {r[0] for r in conn.execute("SELECT id FROM labs WHERE kind = 'competition'")}
-        return [dict(r) | {"context": "competition" if r["lab_id"] in comp else "lab",
+        return [dict(r) | {"context": "exam" if _get(r, "exam_attempt_id") else "competition" if r["lab_id"] in comp else "lab",
                            "language": json.loads(r["question_json"]).get("language") if r["question_json"] else None}
                 for r in self.db.list_sessions()]
 
@@ -347,7 +349,7 @@ class Reviewer:
             same_dev = [s for s in mine if _device(s) == device]
             if len([s for s in same_dev if s["id"] != exclude]) >= MIN_BASELINE:
                 mine = same_dev
-        if context == "competition":
+        if context in ("competition", "exam"):  # leave this competition / exam out
             others = [s for s in sorted(mine, key=lambda s: s["started_at"]) if s["lab_id"] != lab_id]
             same = [s for s in others if language and s.get("language") == language]
             return [s["id"] for s in (same if len(same) >= MIN_BASELINE else others)]
@@ -632,3 +634,11 @@ def replay_data(db: Database, session_id: str) -> dict:
     out = [files[p] | {"initial": files[p]["initial"] or ""} for p in order]
     main = out[0] if out else {"initial": "", "edits": []}
     return {"initial": main["initial"], "edits": main["edits"], "keys": keys, "files": out}
+
+
+def _get(row, key: str):
+    """A column that older databases may not have yet (sessions.exam_attempt_id, exams.py)."""
+    try:
+        return row[key]
+    except (IndexError, KeyError):
+        return None

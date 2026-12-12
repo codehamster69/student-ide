@@ -25,8 +25,9 @@ import type { SandboxApi, SandboxEvents } from "./api/sandbox";
 import type { TerminalApi, TerminalEvents } from "./api/terminal";
 import type { UpdatesApi, UpdatesEvents } from "./api/updates";
 import type { JournalApi, JournalEvents } from "./api/journal";
+import type { ExamApi, ExamEvents } from "./api/exam";
 
-export const CONTRACT_VERSION = 2; // 2: sandbox.* / terminal.* from @studentide/sandbox; journal.* added (additive)
+export const CONTRACT_VERSION = 2; // 2: sandbox.* / terminal.* from @studentide/sandbox; journal.* added; exam.* added (additive)
 
 /** IPC channel prefix: method "engine.setup" travels as "sid:engine.setup". */
 export const CHANNEL_PREFIX = "sid:";
@@ -46,7 +47,7 @@ export interface DesktopError {
 }
 
 /** All events, by full name. Each namespace file adds its own. */
-export type DesktopEvents = AppEvents & AuthEvents & EngineEvents & SandboxEvents & TerminalEvents & UpdatesEvents & JournalEvents;
+export type DesktopEvents = AppEvents & AuthEvents & EngineEvents & SandboxEvents & TerminalEvents & UpdatesEvents & JournalEvents & ExamEvents;
 
 export interface DesktopBridge {
   contract: number;
@@ -59,6 +60,8 @@ export interface DesktopBridge {
   updates?: UpdatesApi;
   /** optional: older apps upload from the renderer as on the web */
   journal?: JournalApi;
+  /** Exam mode; absent in apps older than exam mode (the web app then asks for an update) */
+  exam?: ExamApi;
   on<K extends keyof DesktopEvents>(name: K, cb: (data: DesktopEvents[K]) => void): () => void;
 }
 
@@ -70,3 +73,4 @@ export type { SignInResult } from "./api/auth";
 export type { EngineInfo, EngineStatus, SetupProgress } from "./api/engine";
 export type { UpdateStatus } from "./api/updates";
 export type { JournalState } from "./api/journal";
+export type { ExamPolicy, ExamReport, ExamState, ExamIncident, ExamWatch } from "./api/exam";

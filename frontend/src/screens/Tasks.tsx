@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ChevronRight, Code2, NotebookPen, Play, Sparkles, Trophy } from "lucide-react";
+import { CheckCircle2, ChevronRight, Code2, Lock, NotebookPen, Play, Sparkles, Trophy } from "lucide-react";
 import { api, type Lab, type Task } from "../api";
 import { Badge, Button, LiveDot, Spinner, cn } from "../ui";
 import { LearnCard } from "../learn/Learn";
@@ -13,11 +13,11 @@ export function Tasks({ studentId, onPick, onOpenLab, onCompetition, onLearn, on
   onPick: (task: Task) => Promise<void>;
   /** opens the whole lab as one sitting, on question `start` */
   onOpenLab: (lab: Lab, start: number) => Promise<void>;
-  onCompetition: (labId: string) => void;
+  onCompetition: (labId: string, exam?: boolean) => void;
   /** the always-open learning lab */
   onLearn: () => void;
   /** a Sandbox lab (desktop app only; the website lists them with a note) */
-  onSandbox: (labId: string) => void;
+  onSandbox: (labId: string, exam?: boolean) => void;
 }) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [labs, setLabs] = useState<Lab[]>([]);
@@ -68,6 +68,7 @@ export function Tasks({ studentId, onPick, onOpenLab, onCompetition, onLearn, on
                   <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-text">
                     <NotebookPen className="size-4 text-accent" /> {lab.title}
                     {lab.draft && <Badge tone="warn">Draft: students can't see it yet</Badge>}
+                    {lab.exam && <Badge tone="danger"><Lock className="size-3" /> Exam: desktop app</Badge>}
                   </h2>
                   {lab.description && <p className="mt-1 max-w-2xl text-[13px] text-muted">{lab.description}</p>}
                   <div className="mt-3 flex items-center gap-3">
@@ -116,12 +117,12 @@ export function Tasks({ studentId, onPick, onOpenLab, onCompetition, onLearn, on
         <section className={regular.length ? "mt-8" : ""}>
           <h2 className="mb-3 text-[15px] font-semibold text-text">Competitions</h2>
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border shadow-sm">
-            {comps.map((lab) => <CompetitionRow key={lab.id} lab={lab} onOpen={() => onCompetition(lab.id)} />)}
+            {comps.map((lab) => <CompetitionRow key={lab.id} lab={lab} onOpen={() => onCompetition(lab.id, lab.exam)} />)}
           </ul>
         </section>
       )}
 
-      {tasks && <SandboxLabs studentId={studentId} onOpen={(lab) => onSandbox(lab.id)} />}
+      {tasks && <SandboxLabs studentId={studentId} onOpen={(lab) => onSandbox(lab.id, lab.exam)} />}
 
       {tasks && (
         <section className="mt-8">
@@ -203,6 +204,7 @@ function CompetitionRow({ lab, onOpen }: { lab: Lab; onOpen: () => void }) {
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <strong className="text-sm font-medium text-text">{lab.title}</strong>
+            {lab.exam && <Badge tone="danger"><Lock className="size-3" /> Exam</Badge>}
             <Badge tone={st.tone}>{lab.state === "live" && <LiveDot tone="success" />}{st.label}</Badge>
           </span>
           <span className="mt-0.5 line-clamp-1 block text-[13px] text-muted">

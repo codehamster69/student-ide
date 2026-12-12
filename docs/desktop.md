@@ -31,6 +31,7 @@ server can refuse old shells (`STUDENTIDE_DESKTOP_MIN_VERSION`). Builds are not 
 
 | | |
 |---|---|
+| Exam mode | `exam.*` (modules/exam.ts): kiosk lock, OS checks, capture protection, exam clipboard, signed heartbeat; see docs/exam-mode.md. |
 | Lock-down | Sandboxed renderer, context isolation, no Node, no `<webview>`. Navigation stays on the server origin; other links open in the system browser. Camera, microphone, screen, location and notification permissions are always refused. Devtools only in unpackaged builds or with `STUDENTIDE_DEVTOOLS=1`. |
 | Sign-in | Google mode: through the system browser (below). Dev mode: the roll number / admin token screens work in the window as is. |
 | Version gate | Before loading and every 15 minutes, `GET /api/desktop/config`; below `min_version` it shows an update page with `download_url` (at a safe moment, see Updates). Where the app can update itself it downloads the new version on that page and restarts into it, on the page it was on. |
