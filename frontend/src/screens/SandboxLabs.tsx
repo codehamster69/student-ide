@@ -4,7 +4,7 @@
 // the labs are listed with a note to open them in the Scribelab app, because
 // they run in a Linux instance on the student's own machine (docs/sandbox-labs.md).
 import { useEffect, useState } from "react";
-import { Boxes, CalendarClock, ChevronRight, Download, Laptop, ShieldCheck } from "lucide-react";
+import { Boxes, CalendarClock, ChevronRight, Download, Laptop, Lock, ShieldCheck } from "lucide-react";
 import { api } from "../api";
 import { bestInstaller, detectPlatform, DOWNLOAD_PAGE, latestRelease, type Installer } from "../download";
 import { desktop } from "../desktop";
@@ -13,6 +13,8 @@ import { COLOR_VAR, tint, type Network } from "../sandbox/api";
 
 export interface MyLab {
   id: string; version: number; title: string; description: string; due_at: number | null; assessed: boolean;
+  /** Exam mode: opens through the exam screen (exam/ExamGate.tsx) */
+  exam?: boolean;
   network: Network; min_desktop_version: string | null; n_assignments: number;
   // from the grading side (optional until it is on the server): submitted / all tests passing counts, past due or closed
   submitted?: number; passed_all?: number; closed?: boolean;
@@ -118,6 +120,7 @@ export function SandboxLabs({ studentId, onOpen }: {
                           <Badge>{lab.n_assignments} assignment{lab.n_assignments === 1 ? "" : "s"}</Badge>
                           <Badge tone={lab.network === "open" ? "neutral" : "accent"}>{NETWORK_LABEL[lab.network]}</Badge>
                           {lab.assessed && <Badge tone="warn"><ShieldCheck className="size-3" /> Assessed</Badge>}
+                          {lab.exam && <Badge tone="danger"><Lock className="size-3" /> Exam</Badge>}
                           {lab.submitted != null && lab.n_assignments > 0 && (
                             <Badge tone={lab.passed_all === lab.n_assignments ? "success" : lab.submitted ? "accent" : "neutral"}>
                               {lab.submitted} of {lab.n_assignments} submitted

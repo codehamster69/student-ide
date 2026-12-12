@@ -27,7 +27,7 @@ from typing import Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
-from . import build_kick
+from . import build_kick, exams
 from .auth import not_yours, roster_id
 from .db import Database
 from .grading import MAX_TESTS
@@ -1123,6 +1123,8 @@ def router(db: Database, require_teacher: Callable, auth, on_lab_closed: Callabl
         assessed = f.get("assessed", bool(lab["assessed"]))
         if assessed and network == "open":
             raise HTTPException(400, "an assessed lab can use registries only or no network, never open")
+        if network == "open" and lab_id in exams.exam_lab_ids(db):
+            raise HTTPException(400, "an exam can use registries only or no network, never open (turn Exam mode off first)")
         if "assessed" in f:
             f["assessed"] = int(f["assessed"])
         if "sections" in f:
@@ -1471,6 +1473,7 @@ def router(db: Database, require_teacher: Callable, auth, on_lab_closed: Callabl
     def my_labs(request: Request, student_id: str | None = None) -> list[dict]:
         sid = student_of(request, student_id)
         by: dict[str, dict] = {}
+        exam_ids = exams.exam_lab_ids(db)  # Exam mode (exams.py): opened through the exam screen
         for lab in visible_labs(sid, include_closed=True):
             subj = store.one("SELECT * FROM sbx_subjects WHERE id = ?", (lab["subject_id"],))
             g = by.setdefault(subj["id"], {"id": subj["id"], "title": subj["title"], "code": subj["code"],
@@ -1478,7 +1481,8 @@ def router(db: Database, require_teacher: Callable, auth, on_lab_closed: Callabl
             g["labs"].append({"id": lab["id"], "version": lab["version"], "title": lab["title"],
                               "description": lab["description"], "due_at": lab["due_at"], "assessed": bool(lab["assessed"]),
                               "network": lab["network"], "min_desktop_version": lab["min_desktop_version"],
-                              "n_assignments": len(store.assignments(lab["id"])), "closed": is_closed(lab)}
+                              "n_assignments": len(store.assignments(lab["id"])), "closed": is_closed(lab),
+                              "exam": lab["id"] in exam_ids}
                              | (r.lab_progress(sid, lab["id"]) if r.lab_progress else {}))
         return list(by.values())
 

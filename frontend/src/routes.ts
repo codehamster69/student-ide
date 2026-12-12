@@ -10,6 +10,7 @@
  *   #/teach                          Labs                 #/teach/labs/<id>              one lab
  *   #/teach/labs/<id>/attendance     its attendance       #/teach/labs/<id>/board        competition leaderboard
  *   #/teach/labs/<id>/similar        similar submissions  #/teach/subjects[/<slug>]      subjects
+ *   #/teach/labs/<id>/exam           exam board (Exam mode; a lab, competition or Sandbox Lab id)
  *   #/teach/setup                    Getting started      #/teach/people                 accounts (admins)
  *   #/live                           open labs            #/live/labs/<id>               class view
  *   #/live/sessions/<id>             one student's editor
@@ -29,7 +30,7 @@
  */
 
 export type Route =
-  | { name: "labs" } | { name: "lab"; id: string; view?: "attendance" } | { name: "board"; id: string } | { name: "similar"; id: string }
+  | { name: "labs" } | { name: "lab"; id: string; view?: "attendance" } | { name: "board"; id: string } | { name: "similar"; id: string } | { name: "exam"; id: string }
   | { name: "subjects" } | { name: "subject"; slug: string } | { name: "setup" } | { name: "people" }
   | { name: "live" } | { name: "live-lab"; id: string } | { name: "live-session"; id: string }
   | { name: "overview" } | { name: "review-lab"; id: string; day?: string } | { name: "review-all" } | { name: "session"; id: string }
@@ -48,6 +49,7 @@ const TABLE: [RegExp, (m: RegExpMatchArray) => Route][] = [
   [re(`teach/labs/${ID}/attendance`), (m) => ({ name: "lab", id: m[1], view: "attendance" })],
   [re(`teach/labs/${ID}/board`), (m) => ({ name: "board", id: m[1] })],
   [re(`teach/labs/${ID}/similar`), (m) => ({ name: "similar", id: m[1] })],
+  [re(`teach/labs/${ID}/exam`), (m) => ({ name: "exam", id: m[1] })],
   [re(`teach/labs/${ID}`), (m) => ({ name: "lab", id: m[1] })],
   [re("teach/labs"), () => ({ name: "labs" })],
   [re("teach/subjects/([^/]+)"), (m) => ({ name: "subject", slug: decodeURIComponent(m[1]) })],
@@ -98,6 +100,7 @@ export function routeHash(r: Route): string {
     case "lab": return r.view ? href.labAttendance(r.id) : href.lab(r.id);
     case "board": return href.board(r.id);
     case "similar": return href.similar(r.id);
+    case "exam": return href.exam(r.id);
     case "subjects": return href.subjects;
     case "subject": return `#/teach/subjects/${encodeURIComponent(r.slug)}`;
     case "setup": return href.setup;
@@ -145,6 +148,7 @@ export const href = {
   labAttendance: (id: string) => `#/teach/labs/${id}/attendance`,
   board: (id: string) => `#/teach/labs/${id}/board`,
   similar: (id: string) => `#/teach/labs/${id}/similar`,
+  exam: (id: string) => `#/teach/labs/${id}/exam`,
   subjects: "#/teach/subjects",
   subject: (name: string) => `#/teach/subjects/${encodeURIComponent(subjectSlug(name))}`,
   setup: "#/teach/setup",
@@ -177,6 +181,7 @@ export function trail(r: Route): { label: string; href?: string }[] {
     case "lab": return r.view ? [{ label: "Labs", href: href.labs }, { label: "Lab", href: href.lab(r.id) }, { label: "Attendance" }] : [{ label: "Labs", href: href.labs }, { label: "Lab" }];
     case "board": return [{ label: "Labs", href: href.labs }, { label: "Competition", href: href.lab(r.id) }, { label: "Leaderboard" }];
     case "similar": return [{ label: "Labs", href: href.labs }, { label: "Competition", href: href.lab(r.id) }, { label: "Similar submissions" }];
+    case "exam": return [{ label: "Labs", href: href.labs }, { label: "Exam board" }];
     case "subjects": return [{ label: "Subjects" }];
     case "subject": return [{ label: "Subjects", href: href.subjects }, { label: "Subject" }];
     case "setup": return [{ label: "Getting started" }];

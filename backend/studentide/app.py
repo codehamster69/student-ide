@@ -68,6 +68,10 @@ Sandbox Labs workspaces (desktop app; snapshots + setup recipe, see workspaces.p
     POST /api/sandbox/presence?student_id=          desktop app state for the readiness board (sandbox_live.py)
     GET  /api/sandbox/labs/{id}/class               readiness board + live class tiles, staff
 
+Exam mode (desktop app only; settings, readiness, signed heartbeats, exam board): /api/exams/*,
+/api/teach/exams/*, see exams.py and docs/exam-mode.md. Exam labs refuse POST /api/sessions
+from the web and outside a live exam attempt (403 exam_desktop_only / exam_not_started).
+
 Teacher authoring (same access): /api/teach/*, see teach.py.
 Class competitions: /api/teach/competitions/*, /api/competitions/*,
 POST /api/sessions/{id}/submit, see compete.py.
@@ -94,7 +98,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from . import (attendance, batches, compete, dataset, desktop, desktop_updates, grading, learn, live as live_mod, previews, retention,
+from . import (attendance, batches, compete, dataset, desktop, desktop_updates, exams, grading, learn, live as live_mod, previews, retention,
                runner, sandbox, sandbox_live, sandbox_review, submissions, teach, workspaces)
 from .auth import Auth, Config
 from .db import CONSENT_VERSION, SANDBOX_CONSENT_VERSION, Database, has_consent, has_sandbox_consent
@@ -201,6 +205,7 @@ def create_app(db_path: str | Path | None = None, admin_token: str | None = None
     `attendance_transport` the HTTP calls to Roll Call (see attendance.Transport)."""
     db = Database(db_path or os.environ.get("STUDENTIDE_DB", "data/studentide.sqlite3"))
     batches.init(db)
+    exams.init(db)
     cfg = auth_config or Config.from_env(admin_token)
     auth = Auth(db, cfg, verify_google)
     app = FastAPI(title="Scribelab", version="0.2.0")
@@ -380,12 +385,17 @@ def create_app(db_path: str | Path | None = None, admin_token: str | None = None
             raise HTTPException(403, "consent for Sandbox Labs required before recording")
         if question and question["lab_id"] and not staff and not sbx:
             compete.can_start_session(db, question["lab_id"], sid)
+        # Exam mode (exams.py): only from the desktop app, inside a live exam attempt
+        exam_attempt = exams.require_attempt(db, question["lab_id"], sid, request) if question and not staff else None
         # Coming back to a question (a later lab sitting, back from a competition's
         # board, or a lesson opened again) picks up the code where the student left it, in the same language.
         resume = latest_code(db, sid, question["id"], question["language"]) if question and not sbx else None
         session_id = uuid.uuid4().hex
         db.create_session(session_id, sid, task_id, SCHEMA_VERSION, body.client_meta, question,
                           body.sitting_id if question else None, context)
+        if exam_attempt:
+            with db.connect() as conn:
+                conn.execute("UPDATE sessions SET exam_attempt_id = ? WHERE id = ?", (exam_attempt, session_id))
         return {"session_id": session_id, "schema_version": SCHEMA_VERSION,
                 "lab_id": question and question["lab_id"], "question_id": question and question["id"],
                 "sitting_id": question and body.sitting_id, "resume_code": resume}
@@ -395,7 +405,9 @@ def create_app(db_path: str | Path | None = None, admin_token: str | None = None
         sid = _student_id(student_id)
         auth.own_student(request, sid)
         staff = auth.previewer(request)
-        return teach.student_labs(db, sid, db.preview_labs(auth.preview_lab_ids(staff)) if staff else None)
+        labs = teach.student_labs(db, sid, db.preview_labs(auth.preview_lab_ids(staff)) if staff else None)
+        exam_ids = exams.exam_lab_ids(db)  # the web app opens these through the exam screen
+        return [l | {"exam": True} if l["id"] in exam_ids else l for l in labs]
 
     @app.post("/api/sessions/{session_id}/events")
     async def ingest(session_id: str, request: Request) -> dict:
@@ -628,6 +640,12 @@ def create_app(db_path: str | Path | None = None, admin_token: str | None = None
     for rt in sandbox_live.router(db, require_admin, auth):  # readiness board, desktop presence
         app.include_router(rt)
     app.state.sandbox = sandbox_router  # on_tests_changed: grading hooks its regrade in here
+
+    def exam_lab_open(student: str, lab_id: str) -> bool:
+        return (any(l["id"] == lab_id for l in db.labs_for_student(student))
+                or any(l["id"] == lab_id for l in sandbox_router.visible_labs(student)))
+    app.include_router(exams.router(db, require_admin, auth, _student_id, exam_lab_open,
+                                    exams.BuildHashes(releases)))
     driver = preview_driver if preview_driver is not None else previews.driver_from_env()
     submissions_router = submissions.router(db, require_admin, auth, sandbox_router,
                                             driver if os.environ.get("STUDENTIDE_GRADING", "on") != "off" else None)

@@ -41,7 +41,7 @@ const shot = async (page, name) => SHOTS && (await page.waitForTimeout(700), pag
     namespaces: Object.keys(window.studentDesktop ?? {}).filter((k) => typeof window.studentDesktop[k] === "object").sort(),
   }));
   assert.equal(bridge.contract, 2);
-  assert.deepEqual(bridge.namespaces, ["app", "auth", "engine", "journal", "sandbox", "terminal", "updates"]);
+  assert.deepEqual(bridge.namespaces, ["app", "auth", "engine", "exam", "journal", "sandbox", "terminal", "updates"]);
 
   // Help menu: the guide opens in its own window, the lab window stays where it is
   const labels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.find((i) => i.role === "help")?.submenu.items.map((i) => i.label));

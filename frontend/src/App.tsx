@@ -15,6 +15,9 @@ import { Saved } from "./screens/Saved";
 import { Arena } from "./compete/Arena";
 import { Learn } from "./learn/Learn";
 import { SandboxLab } from "./screens/SandboxLab";
+import { ExamGate } from "./exam/ExamGate";
+import { ExamBar } from "./exam/ExamBar";
+import { desktop } from "./desktop";
 import { href } from "./routes";
 
 type Screen =
@@ -28,6 +31,8 @@ type Screen =
   | { name: "guide"; studentId: string; slug?: string }
   // a Sandbox lab in the desktop app (its own instance, files and terminal; screens/SandboxLab.tsx)
   | { name: "sandbox"; studentId: string; labId: string }
+  // Exam mode (exam/ExamGate.tsx): desktop only, readiness check, then the app locks and `then` opens
+  | { name: "exam"; studentId: string; labId: string; title?: string; then: "lab" | "competition" | "sandbox"; lab?: Lab; start?: number }
   // One practice task or competition question, a whole lab sitting (tasks = its questions),
   // or a learning-lab track (tasks = its lessons; back to the learning lab when done).
   | { name: "session"; studentId: string; tasks: Task[]; start: number; session: LiveSession; sitting?: string; arena?: string; learn?: boolean }
@@ -47,6 +52,8 @@ export function App() {
   const [preview, setPreview] = useState(false);
   // Sandbox Labs ask for consent v3 once, the first time a student opens one (the server enforces it too)
   const [sandboxConsented, setSandboxConsented] = useState(false);
+  // the lab whose exam has locked the app (exam/ExamBar.tsx is on screen while set)
+  const [examLab, setExamLab] = useState<string | null>(null);
   const signedIn = (studentId: string, consented: boolean, sandbox?: boolean) => {
     setSandboxConsented(!!sandbox);
     setScreen(consented ? { name: "tasks", studentId } : { name: "consent", studentId });
@@ -59,6 +66,22 @@ export function App() {
     if (cfg?.mode === "google") void endGoogleSession();
     setScreen({ name: "login" });
   };
+
+  const openLab = async (studentId: string, lab: Lab, start: number) => {
+    const sitting = newSittingId();
+    const session = await startSession(studentId, lab.questions[start], sitting);
+    setScreen({ name: "session", studentId, tasks: lab.questions, start, session, sitting });
+  };
+
+  // Leaving the exam's own screens (hand-in, back to My labs) unlocks the app.
+  const inExam = screen.name === "exam" || screen.name === "session" || screen.name === "arena" || screen.name === "sandbox";
+  useEffect(() => {
+    if (examLab && !inExam) {
+      setExamLab(null);
+      void desktop?.exam?.leave("finished").catch(() => {});
+    }
+  }, [examLab, inExam]);
+  const examOver = () => { setExamLab(null); setScreen((s) => ("studentId" in s ? { name: "tasks", studentId: s.studentId } : s)); };
 
   // With Google sign-in the session cookie survives a reload, so pick up where the student was.
   useEffect(() => {
@@ -112,13 +135,16 @@ export function App() {
               setScreen({ name: "session", studentId: screen.studentId, tasks: [task], start: 0, session });
             }}
             onOpenLab={async (lab: Lab, start: number) => {
-              const sitting = newSittingId();
-              const session = await startSession(screen.studentId, lab.questions[start], sitting);
-              setScreen({ name: "session", studentId: screen.studentId, tasks: lab.questions, start, session, sitting });
+              if (lab.exam && !preview) { setScreen({ name: "exam", studentId: screen.studentId, labId: lab.id, title: lab.title, then: "lab", lab, start }); return; }
+              await openLab(screen.studentId, lab, start);
             }}
-            onCompetition={(labId) => setScreen({ name: "arena", studentId: screen.studentId, labId })}
+            onCompetition={(labId, exam) => setScreen(exam && !preview
+              ? { name: "exam", studentId: screen.studentId, labId, then: "competition" }
+              : { name: "arena", studentId: screen.studentId, labId })}
             onLearn={() => setScreen({ name: "learn", studentId: screen.studentId })}
-            onSandbox={(labId) => setScreen({ name: "sandbox", studentId: screen.studentId, labId })}
+            onSandbox={(labId, exam) => setScreen(exam && !preview
+              ? { name: "exam", studentId: screen.studentId, labId, then: "sandbox" }
+              : { name: "sandbox", studentId: screen.studentId, labId })}
           />
         </Shell>
       );
@@ -146,6 +172,22 @@ export function App() {
           </Shell>
         );
       break;
+    case "exam": {
+      const ex = screen;
+      content = (
+        <Shell step={2} studentId={ex.studentId} onSignOut={signOut}>
+          <ExamGate studentId={ex.studentId} labId={ex.labId} title={ex.title}
+            onBack={() => setScreen({ name: "tasks", studentId: ex.studentId })}
+            onEntered={async (attempt) => {
+              if (attempt) setExamLab(ex.labId);
+              if (ex.then === "competition") setScreen({ name: "arena", studentId: ex.studentId, labId: ex.labId });
+              else if (ex.then === "sandbox") setScreen({ name: "sandbox", studentId: ex.studentId, labId: ex.labId });
+              else await openLab(ex.studentId, ex.lab!, ex.start ?? 0);
+            }} />
+        </Shell>
+      );
+      break;
+    }
     case "arena":
       content = (
         <Shell step={2} studentId={screen.studentId} onSignOut={signOut} {...tabs(screen.studentId, "home")}>
@@ -211,6 +253,7 @@ export function App() {
         </motion.div>
       </AnimatePresence>
       {preview && <PreviewBar />}
+      {examLab && <ExamBar onLeft={examOver} onEnded={examOver} />}
       <DesktopUpdate hidden={layer !== "shell"} />
     </MotionConfig>
   );

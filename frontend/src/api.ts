@@ -38,6 +38,8 @@ export interface Task {
 }
 
 export interface Lab {
+  /** Exam mode is on: it opens only in the desktop app, through the exam screen (exam/ExamGate.tsx) */
+  exam?: boolean;
   id: string;
   kind: "lab" | "competition";
   title: string;

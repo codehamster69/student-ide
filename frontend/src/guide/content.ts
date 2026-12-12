@@ -7,8 +7,8 @@
 
 export type Audience = "student" | "teacher";
 export const AUDIENCES: { id: Audience; label: string; about: string }[] = [
-  { id: "student", label: "Student guide", about: "Signing in, solving lab questions, competitions, the learning lab, Sandbox Labs and attendance." },
-  { id: "teacher", label: "Teacher guide", about: "Setting up, making labs, watching a class live, reading the review timeline, competitions, Sandbox Labs and Roll Call." },
+  { id: "student", label: "Student guide", about: "Signing in, solving lab questions, competitions, exams, the learning lab, Sandbox Labs and attendance." },
+  { id: "teacher", label: "Teacher guide", about: "Setting up, making labs, watching a class live, reading the review timeline, competitions, exams, Sandbox Labs and Roll Call." },
 ];
 
 export interface GuidePage {

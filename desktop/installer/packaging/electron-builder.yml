@@ -16,6 +16,9 @@ files:
   - "!node_modules/@studentide/installer/{assets,src,scripts,packaging,node_modules,out}/**"
   - "!node_modules/@studentide/installer/dist/test/**"
 asar: true
+# PowerShell can't read inside app.asar: the exam key guard script is kept outside it (modules/exam.ts)
+asarUnpack:
+  - static/keyguard.ps1
 executableName: studentide
 extraMetadata:
   homepage: https://scribelab.hokora.xyz
