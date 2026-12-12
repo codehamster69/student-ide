@@ -3,9 +3,9 @@
 // `desktop` is null and nothing here changes behaviour. Types come from the
 // shell's contract, so both sides are checked against one definition.
 
-import type { DesktopBridge, DesktopError } from "../../desktop/app/src/shared/contract";
+import type { DesktopBridge, DesktopError, ExamPolicy, ExamReport, ExamState } from "../../desktop/app/src/shared/contract";
 
-export type { DesktopBridge, DesktopError };
+export type { DesktopBridge, DesktopError, ExamPolicy, ExamReport, ExamState };
 
 declare global {
   interface Window { studentDesktop?: DesktopBridge }

@@ -45,6 +45,7 @@ No linter is configured; `tsc --noEmit` (part of `npm run build`) is the fronten
   `teach/`, `live/`, `review/`, `compete/`, `learn/`, `sandbox/` (staff areas), `ui/` (design system, see its README)
 - `desktop/sandbox/` Sandbox Labs runtime (Node+TS, no Electron): `npm test`; `SANDBOX_IT=1 npm run test:engine` needs Docker
 - `frontend/e2e/*.mjs` Playwright scripts, one per feature, run against a live server
+- `backend/studentide/exams.py` + `desktop/app/src/main/modules/exam.ts` + `frontend/src/exam/` Exam mode (docs/exam-mode.md)
 - `docs/` one doc per feature (detector, review, teaching, deploy, attendance…)
 - `desktop/app/` Electron shell (`src/shared/contract.ts` = bridge contract, `src/main/modules/<ns>.ts` per namespace);
   `desktop/installer/`, `desktop/sandbox/` its engine and lab packages. See docs/desktop.md
@@ -62,6 +63,7 @@ No linter is configured; `tsc --noEmit` (part of `npm run build`) is the fronten
   so light and dark both work. Pages follow the recipe in `frontend/src/ui/README.md` (`Page`, `PageHeader`, `EmptyState`).
 - Look is "Acid Night" and border-first (Rohan's rule, README "Border-first"): no fills for emphasis, text
   buttons that pop a border on hover, selection by border or left rule. No motion inside the editor.
+- Exam mode: incidents never feed the detector; exam sessions get review context `exam`; consent text needs Rohan's OK.
 - Study data stays clean: `sessions.context` marks non-study sessions (`learn`, `preview` from View as
   student) and edits with origin `reset` are skipped by the detector. Exclude any new non-study source too.
 - Thesis log: each notable change adds `thesis/brain/entries/YYYY-MM-DD-NN-slug.md` (from `TEMPLATE.md`,

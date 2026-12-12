@@ -29,8 +29,22 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: App typechecks against the installer and the sandbox runtime
-        run: npm run build && npm --prefix ../sandbox ci && npm --prefix ../sandbox run build && npm --prefix ../app ci && npm --prefix ../app run typecheck
+        run: npm run build && npm --prefix ../sandbox ci && npm --prefix ../sandbox run build && npm --prefix ../app ci && npm --prefix ../app run typecheck && npm --prefix ../app test
         env: { ELECTRON_SKIP_BINARY_DOWNLOAD: '1' }
+      # Exam mode's Windows key guard (desktop/app/static/keyguard.ps1): its C# compiles, the
+      # hook installs, and it exits by itself once its parent is gone. Not gating yet: a CI
+      # runner's desktop session may refuse low-level hooks.
+      - name: Exam key guard starts and exits with its parent
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        working-directory: desktop/app
+        run: |
+          $p = Start-Process -PassThru -WindowStyle Hidden -FilePath cmd.exe -ArgumentList '/c','ping -n 4 127.0.0.1 >nul'
+          $g = Start-Process -PassThru -WindowStyle Hidden -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','static/keyguard.ps1','-ParentPid',$p.Id,'-Hwnd','0'
+          if (-not $g.WaitForExit(30000)) { $g.Kill(); throw 'key guard did not exit with its parent' }
+          if ($g.ExitCode -ne 0) { throw "key guard failed with exit code $($g.ExitCode)" }
+          'key guard ok'
 
   wsl-rootfs:
     runs-on: ubuntu-latest
@@ -150,6 +164,24 @@ jobs:
           # Wait for the app to exit before detaching, or hdiutil fails with "resource busy" (exit 16).
           kill "$pid"; wait "$pid" 2>/dev/null || true
           hdiutil detach "$vol" -quiet || hdiutil detach "$vol" -force -quiet
+      # Exam mode checks that an app is a released build: the server compares the sha256 of
+      # its app.asar with build-hashes.json on the release (backend/studentide/exams.py BuildHashes).
+      - name: Build hashes for exam mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          list=out/build-hashes-${{ runner.os }}.txt
+          : > "$list"
+          find out -name app.asar -path '*esources*' -not -path '*/node_modules/*' | while read -r f; do
+            case "$f" in
+              *win-arm64-unpacked*) k=win32-arm64 ;; *win-unpacked*) k=win32-x64 ;;
+              *linux-arm64-unpacked*) k=linux-arm64 ;; *linux-unpacked*) k=linux-x64 ;;
+              *mac-arm64*) k=darwin-arm64 ;; *mac*) k=darwin-x64 ;; *) continue ;;
+            esac
+            h=$( (sha256sum "$f" 2>/dev/null || shasum -a 256 "$f") | cut -d' ' -f1)
+            echo "$k $h" >> "$list"
+          done
+          cat "$list"
       - uses: actions/upload-artifact@v4
         with:
           name: studentide-${{ runner.os }}
@@ -160,7 +192,9 @@ jobs:
             desktop/installer/out/*.deb
             desktop/installer/out/latest*.yml
             desktop/installer/out/*.blockmap
+            desktop/installer/out/build-hashes-*.txt
             desktop/installer/packaging/prepare-lab-pc.ps1
+            desktop/installer/packaging/prepare-exam-pc.ps1
           if-no-files-found: error
           retention-days: 14
 
@@ -180,7 +214,15 @@ jobs:
         run: |
           set -euo pipefail
           ls -la dist dist/out 2>/dev/null || true
+          # one build-hashes.json for exam mode: {"<version>": {"<platform>-<arch>": "<sha256 of app.asar>"}}
+          find dist -name 'build-hashes-*.txt' -exec cat {} + | python3 -c '
+          import json, os, sys
+          v = os.environ["GITHUB_REF_NAME"].removeprefix("desktop-v")
+          rows = dict(l.split() for l in sys.stdin if l.strip())
+          json.dump({v: rows}, open("dist/build-hashes.json", "w"), indent=1)'
+          cat dist/build-hashes.json
           files=$(find dist -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \
-                  -o -name 'latest*.yml' -o -name '*.blockmap' -o -name 'prepare-lab-pc.ps1' \))
+                  -o -name 'latest*.yml' -o -name '*.blockmap' -o -name 'prepare-lab-pc.ps1' -o -name 'prepare-exam-pc.ps1' \
+                  -o -name 'build-hashes.json' \))
           gh release create "$GITHUB_REF_NAME" $files --title "Scribelab ${GITHUB_REF_NAME#desktop-v}" \
             --notes "Updates are mandatory: installed apps (Windows, Linux AppImage, Mac in Applications) install this version by themselves as soon as no lab is open. Portable and .deb builds: download the new version."

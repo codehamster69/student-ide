@@ -15,6 +15,7 @@ import { Setup } from "../teach/Setup";
 import { OpenRollCall } from "../teach/Attendance";
 import { LiveBoard } from "../compete/LiveBoard";
 import { Similar } from "../compete/Similar";
+import { ExamBoard } from "../teach/ExamBoard";
 import { LiveClass, LiveLabs } from "../live/LiveClass";
 import { LiveEditor } from "../live/LiveEditor";
 import { SandboxHome, SandboxSubject } from "../sandbox/Subjects";
@@ -71,6 +72,7 @@ function helpFor(r: Route): string {
     case "labs": case "lab": return "making-a-lab";
     case "board": return "competitions";
     case "similar": return "competitions";
+    case "exam": return "exam-mode";
     case "subjects": case "subject": return "making-a-lab";
     case "setup": return "getting-started";
     case "people": return "admin";
@@ -152,6 +154,8 @@ export function ReviewApp() {
     <LiveEditor id={r.id} onAuthLost={signOut} />
   ) : r.name === "session" ? (
     <SessionView id={r.id} onAuthLost={signOut} />
+  ) : r.name === "exam" ? (
+    <ExamBoard id={r.id} onAuthLost={signOut} />
   ) : r.name === "similar" ? (
     <Similar id={r.id} onAuthLost={signOut} />
   ) : r.name === "board" ? (

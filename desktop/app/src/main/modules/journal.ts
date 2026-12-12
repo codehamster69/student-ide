@@ -47,6 +47,8 @@ export const journalActivity = {
   },
   pending(): number { return current?.state().pending ?? 0; },
   online(): boolean { return current?.state().online ?? true; },
+  /** the exam heartbeat (modules/exam.ts) is signed with the same device key */
+  signed(payload: string) { return current ? current.signed(payload) : Promise.reject(new Error("journal not started")); },
 };
 
 export const journalModule = (): DesktopModule => {

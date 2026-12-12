@@ -235,6 +235,15 @@ export class Journal {
     return id;
   }
 
+  /**
+   * Signs `payload` with this install's device key, as the batches are signed: the exam
+   * heartbeat (backend/studentide/exams.py) uses it so the server can tell a forged one.
+   */
+  async signed(payload: string): Promise<{ device_id: string; payload: string; sig: string }> {
+    const device_id = await this.deviceId();
+    return { device_id, payload, sig: b64(sign(null, Buffer.from(payload, "utf8"), this.key)) };
+  }
+
   /** One upload round: every session with pending events sends its next batch. */
   async tick(): Promise<void> {
     if (this.busy) return;
