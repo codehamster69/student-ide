@@ -14,7 +14,7 @@ import { href } from "../routes";
 import { Button, Card, Checkbox, Input, Spinner, cn, item, stagger } from "../ui";
 import { ExamError, examConsent, examStart, examStatus, type Blocker, type ExamPolicy, type ExamStatus } from "./api";
 
-/** Exam consent v1 (exams.EXAM_CONSENT_VERSION). DRAFT: Rohan approves this text before exams run. */
+/** Exam consent v1 (exams.EXAM_CONSENT_VERSION). Approved by Rohan on 2026-12-13; changing it needs his OK and a version bump. */
 const CHECKS = [
   { icon: Lock, text: "The exam fills the screen and stays in front until you hand in. Your teacher sees when you leave the exam window, and for how long." },
   { icon: Monitor, text: "Before you start, it checks that one display is connected and that the computer is not a virtual machine or a remote desktop session." },
