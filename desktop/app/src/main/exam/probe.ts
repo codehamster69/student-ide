@@ -38,6 +38,14 @@ export function parseTasklist(out: string): string[] {
 /** `ps -axo comm=` -> executables (macOS gives full paths) */
 export const parsePs = (out: string): string[] => out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
+/**
+ * macOS: drop Apple's own programs (SIP-protected system folders). No third-party app can
+ * live there, and some share a name with a watched app: Apple's CoreParsec daemon is
+ * `parsecd`, like Parsec's remote-desktop host, and runs on every Mac.
+ */
+export const macUserProcesses = (paths: string[]): string[] =>
+  paths.filter((p) => !/^\/(System|usr\/(libexec|sbin|bin)|sbin|bin)\//.test(p));
+
 export interface AppMatch { category: string; name: string; blocked: boolean; procs: string[] }
 
 /**
@@ -59,6 +67,7 @@ export function matchApps(procs: string[], watch: ExamWatch[]): AppMatch[] {
 export async function listProcesses(platform = process.platform): Promise<string[]> {
   if (platform === "win32") return parseTasklist(await run("tasklist", ["/fo", "csv", "/nh"]));
   const names = parsePs(await run("ps", ["-axo", "comm="]));
+  if (platform === "darwin") return macUserProcesses(names);
   if (platform === "linux") {
     // comm in ps is cut at 15 characters; the executable's own name is whole
     try {
