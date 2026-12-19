@@ -29,6 +29,8 @@ every student endpoint acts only for the signed-in student:
     GET  /api/admin/users                          admins only
     PUT  /api/admin/users/{email}       {role}     admin override (TAs, odd addresses)
     DELETE /api/admin/users/{email}/role           drop the override
+    GET  /api/admin/dataset[?fresh=1]              every session as counts, names included (dataset.py); admins or the token
+    GET  /api/admin/dataset/sessions/{id}/windows  that session's 30 s windows with every typing-habit feature
 
 Research-facing (a teacher or admin account in Google mode; otherwise header
 X-Admin-Token = $STUDENTIDE_ADMIN_TOKEN, disabled when that variable is unset).
@@ -96,7 +98,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from . import (attendance, batches, compete, desktop, desktop_updates, exams, grading, learn, live as live_mod, previews, retention,
+from . import (attendance, batches, compete, dataset, desktop, desktop_updates, exams, grading, learn, live as live_mod, previews, retention,
                runner, sandbox, sandbox_live, sandbox_review, submissions, teach, workspaces)
 from .auth import Auth, Config
 from .db import CONSENT_VERSION, SANDBOX_CONSENT_VERSION, Database, has_consent, has_sandbox_consent
@@ -286,6 +288,26 @@ def create_app(db_path: str | Path | None = None, admin_token: str | None = None
     def admin_users(request: Request) -> list[dict]:
         auth.require_admin(request)
         return auth.list_users()
+
+    dataset_cache = dataset.Cache(db, reviewer)
+
+    @app.get("/api/admin/dataset")
+    def admin_dataset(request: Request, fresh: bool = False) -> dict:
+        """The whole recorded dataset, one row per session (dataset.py). Admins only;
+        the research token also works, for dev mode and the e2e scripts."""
+        if not auth.token_ok(request):
+            auth.require_admin(request)
+        return dataset_cache.get(fresh)
+
+    @app.get("/api/admin/dataset/sessions/{session_id}/windows")
+    def admin_dataset_windows(session_id: str, request: Request) -> dict:
+        """Every 30 s window of one session with every typing-habit feature (dataset.py)."""
+        if not auth.token_ok(request):
+            auth.require_admin(request)
+        try:
+            return {"columns": dataset.habit_columns(), "windows": dataset.session_windows(reviewer, session_id)}
+        except KeyError:
+            raise HTTPException(404, "no such session")
 
     @app.put("/api/admin/users/{email}")
     def admin_set_role(email: str, body: RoleIn, request: Request) -> dict:
