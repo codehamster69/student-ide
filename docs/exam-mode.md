@@ -78,7 +78,8 @@ until let back in.
   detector never reads them. The frozen config is untouched.
 - Exam consent is separate (`EXAM_CONSENT_VERSION = 1`, `students.exam_consent_version`), so
   agreeing to it never implies the Sandbox text. **The text in `frontend/src/exam/ExamGate.tsx`
-  (`CHECKS`, `ExamConsent`) is a draft until Rohan approves it.**
+  (`CHECKS`, `ExamConsent`) was approved by Rohan on 2026-12-13; any change needs his OK
+  and a bump of `EXAM_CONSENT_VERSION`.**
 - Staff "View as student" never enters exam mode and cannot start an attempt.
 - Not yet in the harness/pilot tools: they still count exam sessions as `lab`. Add the `exam`
   context there before the first exam data is analysed.
