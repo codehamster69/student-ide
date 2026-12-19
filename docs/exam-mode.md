@@ -47,6 +47,8 @@ any app; a patched unsigned build is made visible, not impossible.
 - **Blocked apps**: the server sends signatures by category (`exams.APP_SIGNATURES`: remote control,
   meetings and screen sharing, recorders, AI overlays); the app compares running executable names
   locally and sends back **matched names only**. The server drops any name not in its list.
+  On macOS, Apple's own programs (`/System`, `/usr/bin|sbin|libexec`, `/bin`, `/sbin`) are left out
+  first: Apple's CoreParsec daemon is called `parsecd`, like the Parsec remote-desktop host.
 - **Build**: sha256 of `resources/app.asar`, compared with `build-hashes.json` on the newest
   desktop release (CI writes it, `.github/workflows/desktop.yml`) or `$STUDENTIDE_DESKTOP_BUILD_HASHES`.
   Unknown build = a `tamper` incident, not a block (builds are unsigned). Unpackaged = `dev`.

@@ -2,7 +2,7 @@
 // Run: npm test (builds first).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyLinux, classifyMac, classifyRemote, classifyVm, matchApps, normalise, parsePs, parseTasklist } from "../dist/main/exam/probe.js";
+import { classifyLinux, classifyMac, classifyRemote, classifyVm, macUserProcesses, matchApps, normalise, parsePs, parseTasklist } from "../dist/main/exam/probe.js";
 
 const watch = [
   { category: "remote", label: "Remote", blocked: true, apps: [{ name: "AnyDesk", procs: ["anydesk"] }, { name: "TeamViewer", procs: ["teamviewer"] }] },
@@ -25,6 +25,15 @@ test("tasklist and ps output are parsed", () => {
 test("only watched apps match, with the category's blocked flag", () => {
   const m = matchApps(["explorer.exe", "AnyDesk.exe", "/Applications/zoom.us.app/Contents/MacOS/zoom.us", "zoomer"], watch);
   assert.deepEqual(m.map((x) => [x.name, x.blocked]), [["AnyDesk", true], ["Zoom", false]]);
+});
+
+test("macOS system programs never match a watched app (Apple's parsecd is not Parsec)", () => {
+  const ps = ["/sbin/launchd", "/System/Library/PrivateFrameworks/CoreParsec.framework/parsecd", "/usr/libexec/anydesk",
+    "/Applications/Parsec.app/Contents/MacOS/parsecd", "/usr/local/bin/anydesk"];
+  assert.deepEqual(macUserProcesses(ps), ["/Applications/Parsec.app/Contents/MacOS/parsecd", "/usr/local/bin/anydesk"]);
+  const w = [{ category: "remote", label: "Remote", blocked: true, apps: [{ name: "Parsec", procs: ["parsecd"] }] }];
+  assert.deepEqual(matchApps(macUserProcesses(ps.slice(0, 3)), w), []);
+  assert.deepEqual(matchApps(macUserProcesses(ps), w).map((x) => x.name), ["Parsec"]);
 });
 
 test("Linux 15-character comm names still match", () => {
