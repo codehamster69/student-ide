@@ -133,7 +133,7 @@ export function ExamGate({ studentId, labId, title, onEntered, onBack }: {
             <div className="mt-5 grid gap-4 text-[15px] text-muted">
               <p className="flex gap-3 rounded-xl border border-warn/40 px-4 py-3 text-text">
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" />
-                You left this exam earlier. Ask your teacher to let you back in, then check again.
+                {status?.attempt?.out_reason === "ended" ? "Your teacher ended this exam for you." : "You left this exam earlier."} Ask your teacher to let you back in, then check again.
               </p>
               <div><Button onClick={() => void load()}><RefreshCw className="size-4" /> Check again</Button></div>
             </div>
