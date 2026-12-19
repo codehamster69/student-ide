@@ -103,4 +103,6 @@ starts Scribelab at sign-in; `-Undo` reverses it. Attached to each desktop relea
 `backend/tests/test_exams.py` (gate, readiness, heartbeat chain and tampering, re-entry, board,
 build hashes, baseline context, sandbox network); `desktop/app/test/probe.test.mjs` (`npm test`
 in `desktop/app`: parsers and VM/remote verdicts). The kiosk, capture protection and the key
-guard need a real Windows and macOS run on lab hardware.
+guard need a real run on lab hardware: macOS was verified on 19 Dec 2026 (0.3.3, thesis brain
+`2026-12-19-02`); Windows is still to do. The packaged app has the Node inspector fuse off, so
+Playwright drives only the unpackaged app (`e2e/exam.mjs`).
